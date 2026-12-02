@@ -571,6 +571,12 @@
     .edit-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
     .sources { margin-top: 6px; font-size: 12px; opacity: .85; line-height: 1.8; }
     .sources a { color: inherit; margin-right: 10px; text-decoration: underline; }
+    .codeblock { margin: 8px 0; border-radius: 8px; overflow: hidden; background: #0f172a; border: 1px solid rgba(255,255,255,.1); }
+    .codehead { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; font-size: 12px; background: rgba(255,255,255,.07); }
+    .codehead span { opacity: .75; }
+    .codeblock pre { margin: 0; border-radius: 0; background: transparent; }
+    .code-copy { background: transparent; border: 1px solid rgba(255,255,255,.25); color: inherit; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+    .code-copy.copied { border-color: #22c55e; color: #22c55e; }
   </style>
 </head>
 <body>
@@ -943,14 +949,26 @@ function copyText(text, btn) {
   });
 }
 
+// กดปุ่ม "คัดลอก" บนกล่องโค้ด -> คัดลอกเฉพาะโค้ดในกล่องนั้น
+messagesEl.addEventListener('click', e => {
+  const b = e.target.closest('.code-copy');
+  if (!b) return;
+  const box = b.closest('.codeblock');
+  if (box) copyText(box.querySelector('code').textContent, b);
+});
+
 function formatText(text) {
   if ((text.match(/```/g) || []).length % 2) text += '\n```'; // ปิด code block ที่ยังพิมพ์ไม่จบ
-  let t = escapeHtml(text);
-  t = t.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
-  t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
-  t = t.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  t = t.replace(/\n/g, '<br>');
-  return t;
+  const blocks = [];
+  let t = escapeHtml(text).replace(/```([\w+#.-]*)[ \t]*\r?\n([\s\S]*?)```/g, (_, lang, code) => {
+    blocks.push(`<div class="codeblock"><div class="codehead"><span>${lang || 'code'}</span><button class="code-copy" type="button">📋 คัดลอก</button></div><pre><code>${code.replace(/\n$/, '')}</code></pre></div>`);
+    return `\u0000${blocks.length - 1}\u0000`;
+  });
+  t = t.replace(/\n?(\u0000\d+\u0000)\n?/g, '$1') // ไม่เว้นบรรทัดเกินรอบกล่องโค้ด
+       .replace(/`([^`]+)`/g, '<code>$1</code>')
+       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+       .replace(/\n/g, '<br>');
+  return t.replace(/\u0000(\d+)\u0000/g, (_, n) => blocks[n]);
 }
 
 function escapeHtml(str) {
